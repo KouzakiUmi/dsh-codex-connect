@@ -17,7 +17,16 @@ afterEach(async () => {
 describe('Codex Connect doctor', () => {
   it('reports defaults and a missing credential without starting OAuth', async () => {
     root = await mkdtemp(join(tmpdir(), 'dsh-codex-connect-doctor-'))
-    const report = await diagnoseOpenAICodex({ credentialPath: join(root, 'missing.json') })
+    const report = await diagnoseOpenAICodex({
+      credentialPath: join(root, 'missing.json'),
+      compatibilityOptions: {
+        nodeVersion: 'v24.0.0',
+        packageVersions: {
+          '@deepseek-ai/dsh-llm': '0.2.1', '@deepseek-ai/dsh-llm-pi-ai': '0.2.1',
+          '@deepseek-ai/dsh-compaction': '0.2.1', '@earendil-works/pi-ai': '1.2.0',
+        },
+      },
+    })
     expect(report.credentialFile.state).toBe('missing')
     expect(report.capabilities).toEqual({
       modelProvider: true,

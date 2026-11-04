@@ -9,9 +9,10 @@ import { fileURLToPath } from 'node:url'
 import { scrubCanaryEnvironment } from './canary-environment.mjs'
 import { runBoundedCommand } from './bounded-command.mjs'
 import { exactDshFixtureManifest, readDshRegistryManifest, resolveExactDshOverrides } from './exact-dsh-fixture.mjs'
+import { isSupportedDshVersion } from './check-dsh-next.mjs'
 
 const JSON_SCHEMA_VERSION = 1
-const DEFAULT_DSH_VERSION = '0.1.7-rc.1'
+const DEFAULT_DSH_VERSION = '0.2.1'
 const UNDECLARED_CANARY_MODE = '1'
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const COMPATIBILITY = JSON.parse(await readFile(join(REPO_ROOT, 'compatibility.json'), 'utf8'))
@@ -20,8 +21,7 @@ const DECLARED_RUNTIME_PACKAGES = new Set([
   ...Object.keys(PACKAGE_MANIFEST.dependencies ?? {}),
   ...Object.keys(PACKAGE_MANIFEST.peerDependencies ?? {}),
 ])
-const DECLARED_DSH_VERSIONS = COMPATIBILITY.dshPluginApi.versions
-const DECLARED_DSH_RANGE = DECLARED_DSH_VERSIONS.join(' || ')
+const DECLARED_DSH_RANGE = COMPATIBILITY.dshPluginApi.range
 const RUNTIME_CHECK = resolve(REPO_ROOT, 'scripts/check-installed-runtime.mjs')
 const COMMAND_TIMEOUT_MS = 20 * 60 * 1000
 
@@ -179,7 +179,7 @@ export async function checkDshInstall({ pluginManagerCandidate } = {}) {
   const allowUndeclaredCanaryVersion = process.env.DSH_UNDECLARED_CANARY_VERSION === UNDECLARED_CANARY_MODE
   if (requestedDshVersion !== undefined
     && requestedDshVersion !== ''
-    && !DECLARED_DSH_VERSIONS.includes(requestedDshVersion)
+    && !isSupportedDshVersion(requestedDshVersion)
     && !allowUndeclaredCanaryVersion) {
     throw new Error(`check-dsh-install only verifies declared DSH CLI versions: ${DECLARED_DSH_RANGE}`)
   }
@@ -223,14 +223,14 @@ export async function checkDshInstall({ pluginManagerCandidate } = {}) {
     const pluginArtifactSha256 = createHash('sha256').update(await readFile(join(tempRoot, manifest.filename))).digest('hex')
     const pluginVersion = manifest.version
 
-    let overrides
+    let resolution
     try {
-      overrides = await resolveExactDshOverrides(dshVersion, readDshRegistryManifest)
+      resolution = await resolveExactDshOverrides(dshVersion, readDshRegistryManifest)
     } catch (error) {
       throw new InfrastructureCheckError(`exact DSH fixture resolution failed: ${error instanceof Error ? error.message : String(error)}`)
     }
     await mkdir(installRoot, { recursive: true })
-    const fixture = exactDshFixtureManifest(overrides)
+    const fixture = exactDshFixtureManifest(resolution)
     if (repair !== undefined) {
       const spec = `file:${repair.tarballPath}`
       fixture.dependencies['@deepseek-ai/dsh-plugin-manager'] = spec

@@ -32,7 +32,7 @@ import './canary-maintenance.test.mjs'
 // The doctor fixture below must report the values validateDoctorResult derives from
 // compatibility.json, so derive them here instead of restating them.
 const COMPATIBILITY = JSON.parse(await readFile(new URL('../compatibility.json', import.meta.url), 'utf8'))
-const DECLARED_DSH_RANGE = COMPATIBILITY.dshPluginApi.versions.join(' || ')
+const DECLARED_DSH_RANGE = COMPATIBILITY.dshPluginApi.range
 const DECLARED_PI_AI_VERSION = COMPATIBILITY.piAi.version
 
 const failures = []
@@ -226,7 +226,7 @@ assertContract(
 )
 
 const doctorCompatibility = JSON.parse(await readFile(new URL('../compatibility.json', import.meta.url), 'utf8'))
-const doctorDshRange = doctorCompatibility.dshPluginApi.versions.join(' || ')
+const doctorDshRange = doctorCompatibility.dshPluginApi.range
 const candidateDoctor = {
   schemaVersion: 1,
   credentialFile: { state: 'missing' },
@@ -255,7 +255,7 @@ assertContract('declared installation checks still reject unverified versions', 
 const declaredDoctor = structuredClone(candidateDoctor)
 declaredDoctor.compatibility.status = 'compatible'
 for (const [name, entry] of Object.entries(declaredDoctor.compatibility.packages)) {
-  entry.installed = name === '@earendil-works/pi-ai' ? doctorCompatibility.piAi.version : '0.1.7-rc.1'
+  entry.installed = name === '@earendil-works/pi-ai' ? doctorCompatibility.piAi.version : '0.2.1'
   entry.status = 'compatible'
 }
 assertContract('declared compatible diagnostics still pass', doctorOutcome(declaredDoctor, {}, 0) === 'continue-runtime')

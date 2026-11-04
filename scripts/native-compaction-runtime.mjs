@@ -9,7 +9,7 @@ const DSH_PACKAGES = [
   'dsh-token-meter', 'dsh-compaction-basic', 'dsh-session-persistence-jsonl',
 ]
 export const DURABLE_RUNTIME_VERSIONS = Object.freeze({
-  '@deepseek-ai/cordis': '4.0.4',
+  '@deepseek-ai/cordis': '4.0.5',
   ...Object.fromEntries(DSH_PACKAGES.map(name => [`@deepseek-ai/${name}`, '0.2.1-alpha.4'])),
   '@earendil-works/pi-ai': '1.2.0',
 })

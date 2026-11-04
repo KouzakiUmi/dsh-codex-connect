@@ -5,14 +5,37 @@ import type { ModelDirectoryState } from '@deepseek-ai/dsh-client-ui-model-selec
 import type { SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import { OpenAICodexFastModeToggle } from '../src/client/OpenAICodexFastModeToggle.tsx'
 import { OpenAICodexSpeedSlider } from '../src/client/OpenAICodexSpeedSlider.tsx'
+import { OpenAICodexSpeedToggle } from '../src/client/OpenAICodexSpeedToggle.tsx'
 import { OpenAICodexContextSlider } from '../src/client/OpenAICodexContextSlider.tsx'
-import { en } from '../src/client/locales.ts'
+import { en, zh } from '../src/client/locales.ts'
 import type { OpenAICodexSettingsKey } from '../src/client/locales.ts'
 import type { AccountSnapshot } from '../src/client/account-store.ts'
 import { speedLifecycleFixture } from './support/speed-lifecycle-fixture.ts'
 import { OPENAI_CODEX_FAST_MODE_PATH } from '../src/fast-mode-paths.ts'
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+
+it.each([en, zh])('shows the model-specific Ultrafast reason inside the slider dialog in both languages', async copy => {
+  await backend()
+  const rendered = render(<OpenAICodexSpeedToggle sessionId="session" model="gpt-6.1-terra" available t={key => copy[key]} />)
+  const view = await openPicker(rendered)
+  await waitFor(() => { expect(view.getByRole('slider').getAttribute('aria-disabled')).toBe('false') })
+  const disclosure = document.getElementById(view.getByRole('dialog').getAttribute('aria-describedby')!)!
+  expect(disclosure.textContent).toContain(copy.ultrafastUnsupported)
+  expect(disclosure.textContent).toContain(copy.ultrafastDisclosure)
+  expect(disclosure.textContent).not.toContain(copy.ultrafastUnavailable)
+  expect(view.getByRole('slider').title).toBe(copy.ultrafastUnsupported)
+})
+
+it('shows the account availability reason without changing the slider interaction', async () => {
+  await backend()
+  const rendered = render(<OpenAICodexSpeedToggle sessionId="session" model="gpt-6.1-sol" available={false} t={t} />)
+  const view = await openPicker(rendered)
+  await waitFor(() => { expect(view.getByRole('slider').getAttribute('aria-disabled')).toBe('false') })
+  const disclosure = document.getElementById(view.getByRole('dialog').getAttribute('aria-describedby')!)!
+  expect(disclosure.textContent).toContain(en.ultrafastUnavailable)
+  expect(view.getByRole('slider').getAttribute('aria-valuemax')).toBe('1')
+})
 const t = (key: OpenAICodexSettingsKey) => en[key]
 function directory(model = 'gpt-6.1-sol', provider = 'openai-codex') {
   let current: ModelDirectoryState = { current: { model, provider }, routable: true, pending: null, groups: [], failures: [], status: 'ready', error: null }

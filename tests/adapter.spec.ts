@@ -19,25 +19,27 @@ import { OPENAI_CODEX_PROVIDER } from '../src/store.ts'
 import { Config } from '../src/index.ts'
 
 describe('OpenAI Codex rc.2 adapter profile', () => {
-  it.each(['gpt-6.1-sol', 'gpt-6-sol', 'gpt-6-luna'])('adds missing %s without duplicating, normalizes the default window, and preserves other native metadata', id => {
+  it.each(['gpt-6.1-sol', 'gpt-6.1-terra', 'gpt-6-sol', 'gpt-6-luna'])('adds missing %s without duplicating, normalizes the default window, and preserves other native metadata', id => {
+    // Sol 6.1 keeps its product default; Terra 6.1 reports that window in the catalog itself.
+    const window = ['gpt-6.1-sol', 'gpt-6.1-terra'].includes(id) ? 500_000 : 272_000
     const provider = openaiCodexProvider()
     const baseline = provider.getModels().filter(model => model.id !== id)
     const patched = withOpenAICodexModels({ ...provider, getModels: () => baseline })
     const fallback = patched.getModels().find(model => model.id === id)!
-    expect(fallback).toMatchObject({ id, contextWindow: id === 'gpt-6.1-sol' ? 500_000 : 272_000, maxTokens: 128_000,
+    expect(fallback).toMatchObject({ id, contextWindow: window, maxTokens: 128_000,
       provider: OPENAI_CODEX_PROVIDER, api: 'openai-codex-responses', input: ['text', 'image'],
       cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } })
     const native = { ...fallback, name: 'Native model', contextWindow: 300_000, maxTokens: 64_000,
       cost: { input: 1, output: 2, cacheRead: 3, cacheWrite: 4 }, compat: { supportsStrictMode: false },
       thinkingLevelMap: { minimal: 'minimal' as const } }
     const result = withOpenAICodexModels({ ...provider, getModels: () => [native, ...baseline] }).getModels()
-    expect(result.filter(model => model.id === id)).toEqual([{ ...native, contextWindow: id === 'gpt-6.1-sol' ? 500_000 : 272_000,
+    expect(result.filter(model => model.id === id)).toEqual([{ ...native, contextWindow: window,
       thinkingLevelMap: { off: null, minimal: null, xhigh: 'xhigh', max: 'max' } }])
     expect(native.thinkingLevelMap).toEqual({ minimal: 'minimal' })
     expect(native.contextWindow).toBe(300_000)
     // Retained native metadata survives in detached entries with the standard 272K budget.
     const retained = baseline.filter(model => model.id !== OPENAI_CODEX_ASTRA_MODEL_ID
-      && !['gpt-6.1-sol', 'gpt-6-sol', 'gpt-6-luna'].includes(model.id)
+      && !['gpt-6.1-sol', 'gpt-6.1-terra', 'gpt-6-sol', 'gpt-6-luna'].includes(model.id)
       && !OFFICIAL_CODEX_REMOVED_MODEL_IDS.includes(model.id))
     for (const old of retained) {
       expect(result.find(model => model.id === old.id)).toStrictEqual({ ...old, contextWindow: 272_000 })

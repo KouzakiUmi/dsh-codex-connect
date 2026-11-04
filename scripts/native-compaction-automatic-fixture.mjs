@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { readdir } from 'node:fs/promises'
 import { zstdDecompressSync } from 'node:zlib'
 import { isCompactCheckpointSource } from '@deepseek-ai/dsh-compaction'
+import { ensureNativeToolExecution } from './installed-host-context.mjs'
 
 const PROVIDER = 'openai-codex'
 const MODEL = 'gpt-5.6-luna'
@@ -70,6 +71,7 @@ export async function runNativeAutomaticScenario(scenario, { root, importHost, p
     await store.modify(PROVIDER, async () => ({ type: 'oauth', access: `${encode({ alg: 'none' })}.${encode({ 'https://api.openai.com/auth': { chatgpt_account_id: 'synthetic-automatic' } })}.synthetic`, refresh: 'synthetic-only', accountId: 'synthetic-automatic', expires: Date.now() + 3600000 }))
     ctx = new Context()
     for (const module of [llm, sessions, projections, system, tools, agents]) await ctx.plugin(module.default ?? module)
+    await ensureNativeToolExecution(ctx, importHost)
     await ctx.plugin(loop.default ?? loop, { agents: [] })
     await ctx.plugin(meter.default ?? meter)
     await ctx.plugin(persistence.default ?? persistence, { root: join(root, scenario, 'sessions'), compression, packChunks: true })

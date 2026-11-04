@@ -125,7 +125,7 @@ export class CodexCapabilityDiagnostics {
       && (!isSupportedDshPluginApiVersion(versions[name]!) || versions[name] !== dshVersion))
       || compatibility.status === 'incompatible'
     const runtime = mismatch
-      ? result('rejected', 'declared-version-mismatch', 'Use one declared DSH plugin API version (0.1.7-rc.1, 0.1.7-rc.2, 0.2.0-rc.1, 0.2.0-rc.2, 0.2.1-alpha.1, 0.2.1-alpha.2 or 0.2.1-alpha.3) keeping every declared DSH API package at the same exact version. Host pi-ai upgrades are allowed when the required public APIs remain available; unverified does not mean rejected.')
+      ? result('rejected', 'declared-version-mismatch', 'Use DSH plugin API >=0.2.1-0 (including alpha and rc), keeping every declared DSH API package at the same exact version. Host pi-ai upgrades are allowed when the required public APIs remain available; unverified does not mean rejected.')
       : missing || compatibility.status === 'unknown'
         ? result('unknown', 'version-metadata-unavailable', 'Run this command from the plugin installation in the intended profile.')
         : compatibility.status === 'unverified'

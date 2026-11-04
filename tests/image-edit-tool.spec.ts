@@ -300,6 +300,29 @@ describe('session-owned image edit tool', () => {
     expect(editImages).not.toHaveBeenCalled()
   })
 
+  it('admits a seeded-only header without an ancestor id and still excludes images created after the fork', async () => {
+    // Current Hosts keep the validated seed prefix without writing parentSession, so the edit chain
+    // must authorize on isSeeded alone and keep the same inherited-prefix truncation.
+    const { ctx, session, editImages } = await setup()
+    const base = await execute(ctx, session, { prompt: 'before seeded fork' })
+    persistResult(session, base)
+    const fork = ctx.sessions.fork(session, undefined, SessionId('seeded-child'))
+    const later = await execute(ctx, session, { prompt: 'after seeded fork' })
+    persistResult(session, later)
+    const meta = { ...JSON.parse(JSON.stringify(fork.header)), parentSession: undefined, isSeeded: true }
+    const options = { seed: JSON.parse(JSON.stringify(fork.snapshotEvents())), meta,
+      inheritedEventCount: fork.inheritedEventCount, seedSource: 'persistence' as const }
+    const restored = ctx.sessions.prepare(SessionId('seeded-only-child'), options)
+    expect(restored.header.parentSession).toBeUndefined()
+    expect(restored.header.isSeeded).toBe(true)
+    const allowed = await execute(ctx, restored, { operation: 'edit', prompt: 'modify', target: { assetId: firstAsset(base).assetId } })
+    expect(allowed.isError).toBe(false)
+    editImages.mockClear()
+    const denied = await execute(ctx, restored, { operation: 'edit', prompt: 'modify', target: { assetId: firstAsset(later).assetId } })
+    expect(denied.isError).toBe(true)
+    expect(editImages).not.toHaveBeenCalled()
+  })
+
   it('recovers an editable original from a successful nested tool result', async () => {
     const { ctx, session } = await setup()
     const base = await execute(ctx, session, { prompt: 'nested image' })

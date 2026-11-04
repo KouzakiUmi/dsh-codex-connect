@@ -31,7 +31,7 @@ export function OpenAICodexSpeedToggle({ sessionId, model, t, available = true }
   const controller = useRef<AbortController | undefined>(undefined)
   const root = useRef<HTMLSpanElement>(null)
   const button = useRef<HTMLButtonElement>(null)
-  const tooltipId = useId(), dialogId = useId()
+  const tooltipId = useId(), dialogId = useId(), disclosureId = useId()
 
   useEffect(() => {
     const abort = new AbortController()
@@ -84,6 +84,7 @@ export function OpenAICodexSpeedToggle({ sessionId, model, t, available = true }
   const busy = status === 'loading'
   const mode = selection?.mode ?? 'standard'
   const canUltra = available && selection?.modelSupported === true && selection.hasAccount && selection.selectionAvailable
+  const ultrafastReason = selection?.modelSupported === false ? t('ultrafastUnsupported') : t('ultrafastUnavailable')
   const title = status === 'unconfirmed'
     ? t('speedRecover')
     : mode === 'ultrafast'
@@ -116,11 +117,14 @@ export function OpenAICodexSpeedToggle({ sessionId, model, t, available = true }
       </svg>
     </button>
     {hovered && !open ? <span id={tooltipId} role="tooltip" style={{ ...floating, background: 'var(--dsw-specific-tip, #1f2329)', color: 'var(--dsw-alias-label-primary, #fff)', width: 'min(180px, calc(100vw - 32px))', padding: '4px 8px', pointerEvents: 'none' }}>{title}</span> : null}
-    {open ? <span id={dialogId} role="dialog" aria-label={t('speedDialogTitle')} style={{ ...floating, width: 140, maxWidth: 'calc(100vw - 32px)', padding: '6px 8px', border: '1px solid var(--dsw-alias-border-l2)' }}>
+    {open ? <span id={dialogId} role="dialog" aria-label={t('speedDialogTitle')} aria-describedby={disclosureId} style={{ ...floating, width: 140, maxWidth: 'calc(100vw - 32px)', padding: '6px 8px', border: '1px solid var(--dsw-alias-border-l2)' }}>
       {status === 'unconfirmed' ? <button type="button" onClick={() => { setReadAttempt(n => n + 1) }}>{t('speedRecover')}</button>
         : <OpenAICodexSpeedSlider mode={mode} label={t('speedDialogTitle')}
           labels={[t('speedStandard'), t('speedFast'), 'Ultrafast']} disabled={status !== 'ready'}
-          canUltra={canUltra} unavailableTitle={t('ultrafastUnavailable')} onChange={select} />}
+           canUltra={canUltra} unavailableTitle={ultrafastReason} onChange={select} />}
+      <span id={disclosureId} style={{ display: 'block', marginTop: 6, fontSize: 11, lineHeight: '16px', whiteSpace: 'normal', overflowWrap: 'anywhere', color: 'var(--dsw-alias-label-secondary)' }}>
+        {selection !== undefined && !canUltra ? `${ultrafastReason} ` : ''}{t('ultrafastDisclosure')}
+      </span>
     </span> : null}
   </span>
 }

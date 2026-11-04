@@ -85,6 +85,12 @@ function compareSemanticVersions(left, right) {
   return 0
 }
 
+/** DSH evaluates ranges with prereleases included. */
+export function isSupportedDshVersion(value) {
+  return typeof value === 'string' && parseSemanticVersion(value) !== undefined
+    && compareSemanticVersions(value, '0.2.1-0') >= 0
+}
+
 export function parseRegistryVersion(output) {
   let value
   try {
@@ -161,7 +167,8 @@ export function declaredDshVersions(compatibility) {
   return [...versions]
 }
 
-export function classifyCandidateVersion(candidateVersion, supportedVersion, supportedVersions = [supportedVersion]) {
+export function classifyCandidateVersion(candidateVersion, supportedVersion, supportedVersions = [supportedVersion], range) {
+  if (range === '>=0.2.1-0') return isSupportedDshVersion(candidateVersion) ? 'declared' : 'not-newer'
   if (supportedVersions.includes(candidateVersion)) return 'declared'
   // Comparing only with the maximum would skip holes such as alpha.2.
   return compareSemanticVersions(candidateVersion, supportedVersion) > 0 ? 'newer' : 'not-newer'
@@ -306,7 +313,7 @@ export async function runCanary(options, dependencies = {}) {
   }
   const distTags = resolved.distTags
   const candidateVersion = distTags[channel]
-  const versionClassification = classifyCandidateVersion(candidateVersion, supportedVersion, supportedVersions)
+  const versionClassification = classifyCandidateVersion(candidateVersion, supportedVersion, supportedVersions, compatibility.dshPluginApi.range)
   const declaredSupport = versionClassification === 'declared'
   base.declaredSupport = declaredSupport
 

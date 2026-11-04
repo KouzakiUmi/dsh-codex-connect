@@ -4,3 +4,5 @@ node_modules/
 .playwright-cli/
 .issue211-artifacts/
 .remember-acceptance-runs/
+dist/
+/*.tgz

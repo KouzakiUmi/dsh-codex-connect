@@ -32,7 +32,7 @@ afterEach(async () => {
   if (root !== undefined) await rm(root, { recursive: true, force: true })
 })
 
-const modelSelections = [OPENAI_CODEX_ASTRA_MODEL_ID, 'gpt-6.1-sol', 'gpt-6-sol', 'gpt-6-luna'] as const
+const modelSelections = [OPENAI_CODEX_ASTRA_MODEL_ID, 'gpt-6.1-sol', 'gpt-6.1-terra', 'gpt-6-sol', 'gpt-6-luna'] as const
 
 describe.each(modelSelections)('%s reasoning selections', model => {
   const selection = { provider: OPENAI_CODEX_PROVIDER, model }
@@ -87,7 +87,10 @@ describe.each(modelSelections)('%s reasoning selections', model => {
     expect(fetch).toHaveBeenCalledOnce()
     expect(wire?.model).toBe(model)
     // No requested effort sends the catalog default_reasoning_level; the default summary is none, so it is omitted.
-    expect(wire?.reasoning).toMatchObject({ effort: effort ?? officialCodexModel(model)?.defaultReasoningLevel })
+    // Terra deliberately keeps 'max' instead of the catalog's 'low', so pin the literal rather than
+    // reading the expectation back from the same helper this test exercises.
+    const expectedEffort = effort ?? (model === 'gpt-6.1-terra' ? 'max' : officialCodexModel(model)?.defaultReasoningLevel)
+    expect(wire?.reasoning).toMatchObject({ effort: expectedEffort })
     expect(wire?.reasoning).not.toHaveProperty('summary')
     expect(chunks.find(chunk => chunk.type === 'finish')).toMatchObject({ reason: { kind: 'stop' } })
   })

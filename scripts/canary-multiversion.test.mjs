@@ -15,11 +15,17 @@ for (const bad of [null, [], [baseline, baseline], ['invalid'], ['0.1.9'], [base
 }
 assert.throws(() => declaredDshVersions({ dshPluginApi: { version: null, versions } }))
 for (const version of versions) assert.equal(classifyCandidateVersion(version, baseline, versions), 'declared')
-// Holes and future versions never inherit support from a later declared version.
-for (const version of ['0.1.7-rc.3', '0.1.7', '0.1.8', '9.9.9']) {
+// Legacy exact-set classification remains available for archived fixtures.
+for (const version of ['0.2.2-rc.1', '0.2.2', '0.3.0', '9.9.9']) {
   assert.equal(classifyCandidateVersion(version, baseline, versions), 'newer')
 }
 assert.equal(classifyCandidateVersion('0.1.1-rc.2', baseline, versions), 'not-newer')
+for (const version of ['0.2.1-alpha.1', '0.2.1-rc.3', '0.2.1', '0.2.2-alpha.1', '1.0.0']) {
+  assert.equal(classifyCandidateVersion(version, baseline, versions, compatibility.dshPluginApi.range), 'declared')
+}
+for (const version of ['0.2.0', '0.2.0-rc.3']) {
+  assert.equal(classifyCandidateVersion(version, baseline, versions, compatibility.dshPluginApi.range), 'not-newer')
+}
 
 const root = await mkdtemp(join(tmpdir(), 'canary-multiversion-'))
 const previousStepSummary = process.env.GITHUB_STEP_SUMMARY
@@ -63,14 +69,13 @@ try {
     if (previous === undefined) delete process.env.DSH_UNDECLARED_CANARY_VERSION
     else process.env.DSH_UNDECLARED_CANARY_VERSION = previous
   }
-  const hole = await fixture('0.1.7-rc.3')
-  assert.equal(hole.report.classification, 'candidate-compatible')
-  assert.equal(hole.report.declaredSupport, false)
-  assert.deepEqual(hole.child, { version: '0.1.7-rc.3', undeclared: '1' })
-  const tracker = buildCanaryTrackingIssue(hole.report, undefined, metadata)
-  assert.equal(tracker.state, 'passed-needs-full-validation')
-  assert.ok(tracker.body.includes('`0.1.7-rc.1`'))
-  assert.ok(tracker.body.includes('Full user acceptance: not assessed'))
+  for (const version of ['0.2.1-alpha.1', '0.2.1-rc.3', '0.2.2-alpha.1', '1.0.0']) {
+    const result = await fixture(version)
+    assert.equal(result.report.classification, 'declared-compatible')
+    assert.equal(result.report.declaredSupport, true)
+    assert.deepEqual(result.child, { version, undeclared: null })
+    assert.equal(buildCanaryTrackingIssue(result.report, undefined, metadata), undefined)
+  }
 
   for (const result of [await fixture('0.1.1-rc.2'), await fixture(versions.at(-1), 0, ['latest'])]) {
     assert.equal(result.status, 0)
@@ -95,7 +100,7 @@ try {
   assert.equal(buildCanaryTrackingIssue(failed.report, recovered.report, metadata), undefined)
   const summary = await readFile(summaryPath, 'utf8')
   assert.match(summary, /DSH next: skipped\n\n- Version: 0\.1\.1-rc\.2\n- Check executed: no/u)
-  assert.match(summary, /DSH next: pass\n\n- Version: 0\.1\.7-rc\.1\n- Check executed: yes/u)
+  assert.match(summary, /DSH next: pass\n\n- Version: 0\.2\.1\n- Check executed: yes/u)
   assert.ok(!Number.isNaN(Date.parse(recovered.report.checkedAt)))
   console.log(`canary multi-version regression: ${fixtureRuns} child-routing scenarios passed`)
 } finally {

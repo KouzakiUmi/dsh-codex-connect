@@ -13,6 +13,8 @@ export function openAICodexContextLimitSource(_id: string): string {
 
 /** Pinned official standard tier; unlisted provider capacities are retained. */
 export function openAICodexStandardContextWindow(id: string, fallback = 272_000): number {
+  const pinned = STANDARD_CONTEXT_WINDOWS[id]
+  if (pinned !== undefined) return pinned
   return Object.hasOwn(CONFIGURATION_LIMITS, id) ? 272_000 : fallback
 }
 
@@ -58,8 +60,18 @@ export function openAICodexModelContextWindow(id: string, standard: number, tier
     ? openAICodexExpandedContextWindow(id, baseline, selected === 'maximum') : baseline
 }
 
+/**
+ * Pinned standard-tier windows that diverge from the shared 272,000 baseline. `gpt-6.1-terra`
+ * reports 500,000 in the official Codex catalog even though the API product page advertises a
+ * larger window; this plugin follows the OAuth catalog it already mirrors.
+ */
+const STANDARD_CONTEXT_WINDOWS: Readonly<Record<string, number>> = Object.freeze({
+  'gpt-6.1-terra': 500_000,
+})
+
 const CONFIGURATION_LIMITS: Readonly<Record<string, number>> = Object.freeze({
   'gpt-6.1-sol': 872_000,
+  'gpt-6.1-terra': 872_000,
   'gpt-6-astra': 872_000,
   'gpt-6-sol': 872_000,
   'gpt-6-luna': 872_000,

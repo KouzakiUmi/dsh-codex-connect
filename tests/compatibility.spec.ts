@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path'
 import {
   detectCompatibility,
   evaluateCompatibility,
+  isSupportedDshPluginApiVersion,
   SUPPORTED_DSH_PLUGIN_API_VERSION,
   SUPPORTED_DSH_PLUGIN_API_RANGE,
   COMPATIBILITY_CONTRACT,
@@ -43,6 +44,9 @@ describe('compatibility contract', () => {
       && pkg.peerDependenciesMeta[name]?.optional !== true).sort()
     expect([...COMPATIBILITY_CONTRACT.dshPluginApi.packages].sort()).toEqual(mandatory)
     expect(COMPATIBILITY_CONTRACT.dshPluginApi.packages).not.toContain('@deepseek-ai/dsh-commands')
+    for (const [name, range] of Object.entries(pkg.peerDependencies)) {
+      if (name.startsWith('@deepseek-ai/dsh-')) expect(range).toBe(SUPPORTED_DSH_PLUGIN_API_RANGE)
+    }
   })
 
   it('retains the legacy invariant export without requiring its retired host package', async () => {
@@ -59,7 +63,7 @@ describe('compatibility contract', () => {
     expect(JSON.parse(await readFile(new URL('../compatibility.json', import.meta.url), 'utf8'))).toEqual(COMPATIBILITY_CONTRACT)
   })
 
-  it('accepts the exact declared host pair without inferring support for older or future versions', () => {
+  it('keeps older hosts and a different pi-ai baseline unverified', () => {
     expect(evaluateCompatibility({ nodeVersion: 'v24.15.0', packageVersions: compatiblePackages }).status).toBe('compatible')
     for (const packages of [
       { ...compatiblePackages, '@deepseek-ai/dsh-llm': '0.1.5-rc.2', '@deepseek-ai/dsh-llm-pi-ai': '0.1.5-rc.2', '@deepseek-ai/dsh-compaction': '0.1.5-rc.2' },
@@ -71,27 +75,24 @@ describe('compatibility contract', () => {
     ]) expect(evaluateCompatibility({ nodeVersion: 'v24.15.0', packageVersions: packages }).status).toBe('unverified')
   })
 
-  it.each(['0.1.7-rc.1', '0.1.7-rc.2', '0.2.0-rc.1', '0.2.0-rc.2', '0.2.1-alpha.1', '0.2.1-alpha.3'])('accepts exact consistent %s and pi-ai 1.2.0', version => {
+  it.each(['0.2.1-0', '0.2.1-alpha.1', '0.2.1-alpha.4', '0.2.1-rc.3', '0.2.1', '0.2.2-alpha.1', '0.2.2-rc.1', '0.2.2', '0.3.0', '1.0.0-rc.1', '1.0.0', '2.0.0', '0.2.1+build.7'])('accepts consistent %s and pi-ai 1.2.0', version => {
     const packages = { ...compatiblePackages, '@deepseek-ai/dsh-llm': version,
       '@deepseek-ai/dsh-llm-pi-ai': version, '@deepseek-ai/dsh-compaction': version }
     expect(evaluateCompatibility({ nodeVersion: 'v24.15.0', packageVersions: packages }).status).toBe('compatible')
   })
 
   it.each(['@deepseek-ai/dsh-llm', '@deepseek-ai/dsh-llm-pi-ai', '@deepseek-ai/dsh-compaction'] as const)(
-    'does not accept mixed rc.1/rc.2 or missing %s metadata', name => {
-      const rc2 = { ...compatiblePackages, '@deepseek-ai/dsh-llm': '0.1.7-rc.2',
-        '@deepseek-ai/dsh-llm-pi-ai': '0.1.7-rc.2', '@deepseek-ai/dsh-compaction': '0.1.7-rc.2' }
-      expect(evaluateCompatibility({ nodeVersion: 'v24.15.0', packageVersions: { ...rc2, [name]: '0.1.7-rc.1' } }).status).toBe('unverified')
+    'does not accept mixed supported versions or missing %s metadata', name => {
+      const rc2 = { ...compatiblePackages, '@deepseek-ai/dsh-llm': '0.2.2',
+        '@deepseek-ai/dsh-llm-pi-ai': '0.2.2', '@deepseek-ai/dsh-compaction': '0.2.2' }
+      expect(evaluateCompatibility({ nodeVersion: 'v24.15.0', packageVersions: { ...rc2, [name]: '0.2.1' } }).status).toBe('unverified')
       expect(evaluateCompatibility({ nodeVersion: 'v24.15.0', packageVersions: { ...rc2, [name]: undefined } }).status).toBe('unknown')
     },
   )
 
-  it('accepts exact 0.2.1-alpha.2 and does not infer rc.3, other alphas, or a new pi-ai pair', () => {
-    expect(evaluateCompatibility({ nodeVersion: 'v24.15.0', packageVersions: {
-      ...compatiblePackages, '@deepseek-ai/dsh-llm': '0.2.1-alpha.2',
-      '@deepseek-ai/dsh-llm-pi-ai': '0.2.1-alpha.2', '@deepseek-ai/dsh-compaction': '0.2.1-alpha.2',
-    } }).status).toBe('compatible')
-    for (const version of ['0.1.7-rc.3', '0.1.7-alpha.2', '0.2.0-rc.3', '0.2.0', '0.2.1', '0.2.2-alpha.1']) {
+  it('excludes versions below 0.2.1 and invalid semantic versions from the range', () => {
+    for (const version of ['0.1.7-rc.1', '0.1.7-rc.3', '0.1.7-alpha.2', '0.2.0-rc.3', '0.2.0', '0.2.0-alpha.4', '0.2.0-rc.3', '0.2.1-alpha.01', '0.2.1-01', '0.02.1', '0.2.01', '0.2.1+', '0.2.1+foo..bar', '99999999999999999.0.0', '>=0.2.1', 'garbage']) {
+      expect(isSupportedDshPluginApiVersion(version)).toBe(false)
       const packages = { ...compatiblePackages, '@deepseek-ai/dsh-llm': version,
         '@deepseek-ai/dsh-llm-pi-ai': version, '@deepseek-ai/dsh-compaction': version }
       expect(evaluateCompatibility({ nodeVersion: 'v24.15.0', packageVersions: packages }).status).toBe('unverified')
@@ -130,7 +131,7 @@ describe('compatibility contract', () => {
     expect(report.packages['@deepseek-ai/dsh-llm'].installed).toBeNull()
   })
 
-  it('keeps a newer DSH unverified and prioritizes missing metadata or a known engine mismatch', () => {
+  it('keeps an older DSH unverified and prioritizes missing metadata or a known engine mismatch', () => {
     const packageVersions = { ...compatiblePackages, '@deepseek-ai/dsh-llm': '0.1.3-alpha.1', '@deepseek-ai/dsh-llm-pi-ai': '0.1.3-alpha.1' }
     expect(evaluateCompatibility({ nodeVersion: 'v24.18.0', packageVersions }).status).toBe('unverified')
     expect(evaluateCompatibility({ nodeVersion: 'unknown', packageVersions }).status).toBe('unknown')

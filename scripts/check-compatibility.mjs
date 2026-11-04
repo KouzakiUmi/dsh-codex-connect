@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { findPackageJSON } from 'node:module'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { isSupportedDshVersion } from './check-dsh-next.mjs'
 
 const ROOT = dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = join(ROOT, '..')
@@ -11,9 +12,9 @@ const COMPATIBILITY_FILE = join(REPO_ROOT, 'compatibility.json')
 const PACKAGE_FILE = join(REPO_ROOT, 'package.json')
 const JSON_SCHEMA_VERSION = 1
 const REQUIRED_NODE_RANGE = '^22.19.0 || >=24.0.0'
-const REQUIRED_DSH_VERSION = '0.1.7-rc.1'
-const REQUIRED_DSH_VERSIONS = [REQUIRED_DSH_VERSION, '0.1.7-rc.2', '0.2.0-rc.1', '0.2.0-rc.2', '0.2.1-alpha.1', '0.2.1-alpha.2', '0.2.1-alpha.3', '0.2.1-alpha.4', '0.2.1-alpha.5', '0.2.1-rc.1', '0.2.1-rc.2', '0.2.1-rc.3']
-const REQUIRED_DSH_RANGE = REQUIRED_DSH_VERSIONS.join(' || ')
+const REQUIRED_DSH_VERSION = '0.2.1'
+const REQUIRED_DSH_VERSIONS = [REQUIRED_DSH_VERSION]
+const REQUIRED_DSH_RANGE = '>=0.2.1-0'
 const REQUIRED_PI_AI_RANGE = '1.2.0'
 const REQUIRED_PI_AI_PEER_RANGE = `>=${REQUIRED_PI_AI_RANGE}`
 const PI_AI_PACKAGE = '@earendil-works/pi-ai'
@@ -87,7 +88,7 @@ function packageEntry(supported, installed) {
     installed: installed ?? null,
     status: installed === undefined || installed === null || installed === ''
       ? 'unknown'
-      : REQUIRED_DSH_VERSIONS.includes(installed) ? 'compatible' : 'incompatible',
+      : isSupportedDshVersion(installed) ? 'compatible' : 'incompatible',
   }
 }
 
@@ -104,6 +105,8 @@ async function main() {
   ])
   if (compatibility.schemaVersion !== JSON_SCHEMA_VERSION) fail('compatibility.json schemaVersion must be 1')
   if (compatibility.engines?.node !== REQUIRED_NODE_RANGE) fail('compatibility.json Node engine mismatch')
+  if (compatibility.dshPluginApi?.range !== REQUIRED_DSH_RANGE) fail('compatibility.json DSH plugin API range mismatch')
+  if (compatibility.dshPluginApi?.includePrerelease !== true) fail('compatibility.json must include DSH prereleases')
   if (compatibility.dshPluginApi?.version !== REQUIRED_DSH_VERSION) fail('compatibility.json DSH plugin API version mismatch')
   if (JSON.stringify(compatibility.dshPluginApi?.versions) !== JSON.stringify(REQUIRED_DSH_VERSIONS)) fail('compatibility.json DSH plugin API versions mismatch')
   if (!Array.isArray(compatibility.dshPluginApi?.packages) || compatibility.dshPluginApi.packages.length === 0) {
@@ -141,7 +144,7 @@ async function main() {
   }
   const installedDeclared = Object.fromEntries(await Promise.all(declaredPackages.map(async name => [name, await installedPackageVersion(name)])))
   const installedDshVersion = installedDeclared['@deepseek-ai/dsh-llm']
-  if (!REQUIRED_DSH_VERSIONS.includes(installedDshVersion)) fail('installed DSH API version is not declared')
+  if (!isSupportedDshVersion(installedDshVersion)) fail(`installed DSH API version must satisfy ${REQUIRED_DSH_RANGE}`)
   for (const name of declaredPackages) {
     if (installedDeclared[name] !== installedDshVersion) fail(`installed ${name} does not match the other DSH API packages`)
   }
@@ -149,7 +152,7 @@ async function main() {
   if (installedPiAi === undefined || piAiStatus(installedPiAi) !== 'compatible') {
     fail(`installed ${PI_AI_PACKAGE} does not match ${REQUIRED_PI_AI_RANGE}`)
   }
-  if (!REQUIRED_DSH_VERSIONS.includes(installedDshVersion) || installedPiAi !== REQUIRED_PI_AI_RANGE) {
+  if (!isSupportedDshVersion(installedDshVersion) || installedPiAi !== REQUIRED_PI_AI_RANGE) {
     fail('installed DSH and pi-ai versions do not form a declared pair')
   }
 

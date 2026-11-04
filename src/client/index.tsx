@@ -1,11 +1,10 @@
-/** Browser half: OpenAI Codex account management inside Plugin configuration. */
+/** Browser half: Codex Connect's independent settings and conversation controls. */
 
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
 import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
 import type {} from '@deepseek-ai/dsh-client-ui-settings-models/client'
-import type {} from '@deepseek-ai/dsh-client-ui-settings-plugins/client'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-ui-tool/client'
 import type {} from '@deepseek-ai/dsh-client-ui-slots'
@@ -20,8 +19,8 @@ import type {} from '@deepseek-ai/dsh-client-ui-model-selection/client'
 import type {} from '@deepseek-ai/dsh-api-remotes/client'
 import { OPENAI_CODEX_SETTINGS_NAMESPACE } from '../settings-contract.ts'
 import type { OpenAICodexSettingsConfig } from '../settings-contract.ts'
-import { OpenAICodexPluginCard } from './OpenAICodexPluginCard.tsx'
-import type { OpenAICodexPluginCardInjected } from './OpenAICodexPluginCard.tsx'
+import { OpenAICodexSettingsSection } from './OpenAICodexSettingsSection.tsx'
+import type { OpenAICodexSettingsSectionInjected } from './OpenAICodexSettingsSection.tsx'
 import { OpenAICodexQuotaIndicator } from './OpenAICodexQuotaIndicator.tsx'
 import type { OpenAICodexQuotaIndicatorInjected } from './OpenAICodexQuotaIndicator.tsx'
 import { OpenAICodexFastModeToggle } from './OpenAICodexFastModeToggle.tsx'
@@ -51,10 +50,10 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
 
 /** Stable browser-plugin name. */
 export const name = 'dsh-codex-connect-client'
-/** Client services required by the Plugin configuration contribution. */
-export const inject = ['slots', 'locale', 'connection', 'remote', 'remote.session', 'configForms', 'sessions']
+/** Client services required by the independent settings contribution. */
+export const inject = ['slots', 'locale', 'configForms']
 
-/** Register account copy and the OpenAI Codex card under Plugin configuration. */
+/** Register one Codex Connect settings section using the shared account owner. */
 export function apply(ctx: ClientContext): void {
   const namespace = 'settings.openai-codex'
   const updater = new OpenAICodexUpdateStore(CODEX_CONNECT_VERSION)
@@ -65,21 +64,21 @@ export function apply(ctx: ClientContext): void {
     return () => { updater.dispose() }
   }, 'dsh-codex-connect: update checker')
   ctx.effect(() => ctx.locale.register(namespace, { zh, en }), 'dsh-codex-connect: settings copy')
-  const t = ctx.locale.bind(namespace) as OpenAICodexPluginCardInjected['t']
+  const t = ctx.locale.bind(namespace) as OpenAICodexSettingsSectionInjected['t']
   const configScope = new OpenAICodexConfigForm(
     ctx.configForms.get<OpenAICodexSettingsConfig>(OPENAI_CODEX_SETTINGS_NAMESPACE),
     ctx.configForms.describe(),
   )
-  ctx.effect(() => ctx.configForms.whileServed([OPENAI_CODEX_SETTINGS_NAMESPACE], () => {
+  ctx.slots.inject('settings.section', () => {
     return ctx.slots.register({
-      name: 'settings.plugins.tab',
+      name: 'settings.section',
       id: 'codex-connect',
-      order: 40,
+      order: 23,
       locale: namespace,
       label: () => t('title'),
-      inject: (): OpenAICodexPluginCardInjected => ({ t, configScope, updater, account }),
-    }, OpenAICodexPluginCard)
-  }), 'dsh-codex-connect: settings page while served')
+      inject: (): OpenAICodexSettingsSectionInjected => ({ t, configScope, updater, account }),
+    }, OpenAICodexSettingsSection)
+  })
 
   ctx.slots.inject('settings.models.footer', () => ctx.slots.register({
     name: 'settings.models.footer',
@@ -103,22 +102,27 @@ export function apply(ctx: ClientContext): void {
     inject: () => ({ language: t('adaptiveTaskLanguage') }),
   }, AdaptiveTaskControl))
 
-  ctx.slots.inject('tool.call.toolview', () => ctx.slots.register({
-    name: 'tool.call.toolview',
-    key: 'codex_connect_image_generate',
-    locale: namespace,
-    inject: (): CodexImageToolViewInjected => ({ sessions: ctx.sessions, configScope }),
-  }, CodexImageToolView))
+  ctx.inject(['slots', 'sessions'], (scope: ClientContext) => {
+    scope.slots.inject('tool.call.toolview', () => scope.slots.register({
+      name: 'tool.call.toolview',
+      key: 'codex_connect_image_generate',
+      locale: namespace,
+      inject: (): CodexImageToolViewInjected => ({ sessions: scope.sessions, configScope }),
+    }, CodexImageToolView))
 
-  ctx.slots.inject('conversation.chat.turnTail', () => ctx.slots.register({
-    name: 'conversation.chat.turnTail',
-    id: 'codex-connect-generated-images',
-    order: 20,
-    locale: namespace,
-    inject: (): Pick<CodexImageTurnTailProps, 'sessions' | 'configScope'> => ({ sessions: ctx.sessions, configScope }),
-  }, CodexImageTurnTail))
+    scope.slots.inject('conversation.chat.turnTail', () => scope.slots.register({
+      name: 'conversation.chat.turnTail',
+      id: 'codex-connect-generated-images',
+      order: 20,
+      locale: namespace,
+      inject: (): Pick<CodexImageTurnTailProps, 'sessions' | 'configScope'> => ({ sessions: scope.sessions, configScope }),
+    }, CodexImageTurnTail))
+  })
 
-  ctx.inject(['slots', 'modelDirectories'], (scope: ClientContext) => {
+  // Cordis resolves injected services per scope, so this scope must declare the
+  // remote session it reads through modelDirectories; modelDirectories' own
+  // inject does not cover its consumers.
+  ctx.inject(['slots', 'modelDirectories', 'remote', 'remote.session'], (scope: ClientContext) => {
     scope.slots.inject('conversation.input.right', () => scope.slots.register({
       name: 'conversation.input.right',
       id: 'openai-codex-context-indicator',

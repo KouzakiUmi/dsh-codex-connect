@@ -4,6 +4,9 @@
  * official client derives from the catalog: `default_reasoning_level`, `default_verbosity`,
  * and the reasoning-summary default. `ultra` is a client multi-agent mode, not a request effort,
  * so it is intentionally absent from the effort lists.
+ *
+ * One deliberate local deviation: `gpt-6.1-terra` starts at `max` effort instead of the catalog's
+ * `low`. Its effort list, verbosity and summary default still mirror the catalog.
  */
 
 export const OFFICIAL_CODEX_CATALOG_SOURCE = 'https://github.com/openai/codex/blob/d63a9b8344cfe58bc78bbe319b560378fc8756ef/codex-rs/models-manager/models.json'
@@ -27,6 +30,7 @@ const TO_XHIGH: readonly OfficialCodexEffort[] = ['low', 'medium', 'high', 'xhig
 /** Visible official models plus the hidden Reserve route served as `gpt-reserve`. */
 export const OFFICIAL_CODEX_MODELS: readonly OfficialCodexModel[] = Object.freeze([
   { id: 'gpt-6.1-sol', defaultReasoningLevel: 'low', efforts: FULL, defaultVerbosity: 'low', defaultReasoningSummary: 'none' },
+  { id: 'gpt-6.1-terra', defaultReasoningLevel: 'max', efforts: FULL, defaultVerbosity: 'low', defaultReasoningSummary: 'none' },
   { id: 'gpt-6-astra', defaultReasoningLevel: 'low', efforts: FULL, defaultVerbosity: 'low', defaultReasoningSummary: 'none' },
   { id: 'gpt-6-sol', defaultReasoningLevel: 'medium', efforts: FULL, defaultVerbosity: 'low', defaultReasoningSummary: 'none' },
   { id: 'gpt-6-luna', defaultReasoningLevel: 'medium', efforts: FULL, defaultVerbosity: 'low', defaultReasoningSummary: 'none' },

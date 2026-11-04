@@ -6,9 +6,10 @@ import { fileURLToPath } from 'node:url'
 
 export const COMPATIBILITY_SCHEMA_VERSION = 1 as const
 export const SUPPORTED_NODE_RANGE = '^22.19.0 || >=24.0.0'
-export const SUPPORTED_DSH_PLUGIN_API_VERSION = '0.1.7-rc.1'
-export const SUPPORTED_DSH_PLUGIN_API_VERSIONS = [SUPPORTED_DSH_PLUGIN_API_VERSION, '0.1.7-rc.2', '0.2.0-rc.1', '0.2.0-rc.2', '0.2.1-alpha.1', '0.2.1-alpha.2', '0.2.1-alpha.3', '0.2.1-alpha.4', '0.2.1-alpha.5', '0.2.1-rc.1', '0.2.1-rc.2', '0.2.1-rc.3'] as const
-export const SUPPORTED_DSH_PLUGIN_API_RANGE = SUPPORTED_DSH_PLUGIN_API_VERSIONS.join(' || ')
+export const SUPPORTED_DSH_PLUGIN_API_VERSION = '0.2.1'
+// Explicit matrix targets; runtime admission is governed by the range below.
+export const SUPPORTED_DSH_PLUGIN_API_VERSIONS = [SUPPORTED_DSH_PLUGIN_API_VERSION] as const
+export const SUPPORTED_DSH_PLUGIN_API_RANGE = '>=0.2.1-0'
 export const SUPPORTED_PI_AI_RANGE = '1.2.0'
 export const PI_AI_PACKAGE = '@earendil-works/pi-ai'
 
@@ -86,6 +87,8 @@ export const COMPATIBILITY_CONTRACT = {
   schemaVersion: COMPATIBILITY_SCHEMA_VERSION,
   engines: { node: SUPPORTED_NODE_RANGE },
   dshPluginApi: {
+    range: SUPPORTED_DSH_PLUGIN_API_RANGE,
+    includePrerelease: true,
     version: SUPPORTED_DSH_PLUGIN_API_VERSION,
     versions: SUPPORTED_DSH_PLUGIN_API_VERSIONS,
     packages: DSH_PLUGIN_API_PACKAGES,
@@ -100,9 +103,14 @@ interface PackageJson {
 
 const PACKAGE_JSON_SEARCH_DEPTH = 8
 
-/** Whether the API version is one of the explicitly targeted host versions. */
+/** Match >=0.2.1-0 including prereleases, as the DSH host does. */
 export function isSupportedDshPluginApiVersion(value: string): boolean {
-  return SUPPORTED_DSH_PLUGIN_API_VERSIONS.some(version => version === value)
+  const match = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/u.exec(value)
+  if (match === null) return false
+  if (match[4]?.split('.').some(part => /^\d+$/u.test(part) && !/^(0|[1-9]\d*)$/u.test(part))) return false
+  const [major, minor, patch] = match.slice(1, 4).map(Number)
+  if (![major, minor, patch].every(Number.isSafeInteger)) return false
+  return major! > 0 || minor! > 2 || (minor === 2 && patch! >= 1)
 }
 
 function piAiVersionStatus(value: string): CompatibilityStatus {

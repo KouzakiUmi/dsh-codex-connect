@@ -6,7 +6,7 @@
 
 bundle patch 只插入 `llm-openai-codex`，不会写入 `agent-default-model` 或 `web.searchProvider`。`enableSearch` 与 `enableImageTool` 默认均为 `false`；关闭时不会注册对应可选服务。
 
-Host 将 `llm-openai-codex` 注册为插件自有的能力 settings namespace。DSH 的 `llm-pi-ai` catalog 持有 `openai-codex` 可配置 provider 目录条目，Codex Connect 只注册实际 adapter，不重复声明该条目。浏览器通过 Harness settings-scope transport 绑定插件 namespace，把账户、额度以及带保存/放弃的能力配置放在现有“插件配置”卡片中。带 revision 防护的逐字段写入不会覆盖无关设置；提交后会即时协调搜索与图片能力的注册状态。插件绝不写入默认模型设置。
+Host 将 `llm-openai-codex` 注册为插件自有的能力 settings namespace。DSH 的 `llm-pi-ai` catalog 持有 `openai-codex` 可配置 provider 目录条目，Codex Connect 只注册实际 adapter，不重复声明该条目。浏览器通过 Harness settings-scope transport 绑定同一 namespace，以 `settings.section` 和 id `codex-connect` 提供独立的“设置 → Codex Connect”页面。参考 subusage，采用带标题、留白的单栏页面；账户与额度、模型、网络、能力继续复用现有编辑器和保存/放弃流程。Client 标记为 `immediately`，设置槽声明后即可注册自身页面，不等待会话服务或 namespace 异步读取。当前宿主中 `immediately` 只用于预取该 bundle 的代码（`prefetchImmediateTier`），激活顺序仍由 Loader 决定；可见性收益来自依赖集合收窄，而不是该标记本身。这使 DSH Go 的短生命周期探测页能及时上报。配置的加载、不可用状态和写权限仍由 ConfigForms 管理；图片和 Composer 的会话依赖在独立注入作用域中等待。槽撤回或插件销毁时移除入口。“模型”页入口和“更多设置”对话框共享同一账户及配置所有者。带 revision 防护的逐字段写入不会覆盖无关设置；提交后会即时协调搜索与图片能力的注册状态。插件绝不写入默认模型设置。
 
 ## Task 开发冻结
 

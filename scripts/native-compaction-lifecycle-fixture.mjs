@@ -5,6 +5,7 @@ import { readdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { zstdDecompressSync } from 'node:zlib'
 import { isCompactCheckpointSource } from '@deepseek-ai/dsh-compaction'
+import { ensureNativeToolExecution } from './installed-host-context.mjs'
 
 const PROVIDER = 'openai-codex'
 const MODEL = 'gpt-6-astra'
@@ -131,6 +132,7 @@ export async function runNativeLifecyclePhase(phase, { root, importHost, plugin,
     }))
     ctx = new Context()
     for (const module of [llm, sessions, projections, system, tools, agents]) await ctx.plugin(module.default ?? module)
+    await ensureNativeToolExecution(ctx, importHost)
     await ctx.plugin(loop.default ?? loop, { agents: [] })
     await ctx.plugin(meter.default ?? meter)
     await ctx.plugin(persistence.default ?? persistence, { root: join(root, 'sessions'), compression, packChunks: true })

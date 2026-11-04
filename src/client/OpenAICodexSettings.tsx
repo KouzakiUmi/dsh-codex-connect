@@ -1,4 +1,4 @@
-/** Plugin-owned OpenAI Codex account controls used inside Plugin configuration. */
+/** Shared account and configuration editor for the independent Codex Connect page. */
 
 import { useCallback, useEffect, useState, useSyncExternalStore, useId } from 'react'
 import type { CSSProperties } from 'react'
@@ -28,13 +28,13 @@ export interface OpenAICodexSettingsInjected {
 
 /** Props delivered by the settings slot renderer. */
 export type OpenAICodexSettingsProps = Partial<OpenAICodexSettingsInjected> & {
-  /** Omit the page heading and outer card chrome inside Plugin configuration. */
+  /** Omit the page heading and outer card chrome when hosted in a compact dialog. */
   embedded?: boolean
-  /** Models exposes account controls only; advanced options remain under Plugins. */
+  /** Models exposes account controls only; the full page lives in Settings → Codex Connect. */
   accountOnly?: boolean
 }
 
-const pageStyle: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 18, maxWidth: 720 }
+const pageStyle: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 18, maxWidth: 720, minWidth: 0, width: '100%' }
 const titleStyle: CSSProperties = { margin: 0, fontSize: 20, lineHeight: '28px', fontWeight: 600, color: 'var(--dsw-alias-label-primary)' }
 const bodyStyle: CSSProperties = { margin: 0, fontSize: 14, lineHeight: '22px', color: 'var(--dsw-alias-label-secondary)' }
 const cardStyle: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 14, padding: '18px 20px', border: '1px solid var(--dsw-alias-border-l2)', borderRadius: 12, background: 'var(--dsw-alias-bg-module-platform)' }

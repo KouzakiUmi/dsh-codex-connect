@@ -24,6 +24,14 @@ describe('official default effort', () => {
     expect(streamSimple.mock.calls[1]?.[2]).toMatchObject({ reasoning: 'medium' })
   })
 
+  it('starts Terra 6.1 at the local max default instead of the catalog low', () => {
+    const { provider, streamSimple } = recordingProvider()
+    const wrapped = withOpenAICodexDefaultEffort(provider)
+    wrapped.streamSimple(model('gpt-6.1-terra'), {} as TranscriptContext, {})
+    expect(streamSimple.mock.calls[0]?.[2]).toMatchObject({ reasoning: 'max' })
+    expect(officialCodexModel('gpt-6.1-terra')).toMatchObject({ defaultReasoningLevel: 'max', defaultVerbosity: 'low' })
+  })
+
   it('keeps an explicit effort and leaves models outside the official catalog untouched', () => {
     const { provider, streamSimple } = recordingProvider()
     const wrapped = withOpenAICodexDefaultEffort(provider)

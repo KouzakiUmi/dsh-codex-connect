@@ -2,7 +2,7 @@
 
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { OpenAICodexPluginCard } from '../src/client/OpenAICodexPluginCard.tsx'
+import { OpenAICodexSettingsSection } from '../src/client/OpenAICodexSettingsSection.tsx'
 import { en } from '../src/client/locales.ts'
 
 vi.mock('../src/client/OpenAICodexSettings.tsx', () => ({
@@ -11,8 +11,9 @@ vi.mock('../src/client/OpenAICodexSettings.tsx', () => ({
 
 afterEach(cleanup)
 
-it('renders the settings page directly inside its dedicated Plugins tab', () => {
-  render(<OpenAICodexPluginCard
+it('renders the complete settings page with its own heading outside Plugins', () => {
+  render(<OpenAICodexSettingsSection
+    close={vi.fn()}
     t={key => en[key]}
     configScope={undefined as never}
     useSessions={vi.fn() as never}
@@ -23,5 +24,5 @@ it('renders the settings page directly inside its dedicated Plugins tab', () => 
     usePanelInfo={vi.fn() as never}
   />)
 
-  expect(screen.getByTestId('codex-settings-page').getAttribute('data-embedded')).toBe('true')
+  expect(screen.getByTestId('codex-settings-page').getAttribute('data-embedded')).toBeNull()
 })

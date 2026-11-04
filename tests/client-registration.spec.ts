@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { describe, expect, it } from 'vitest'
 
 describe('OpenAI Codex browser contribution', () => {
-  it('adds an optional Models footer using the same account owner as Plugins', async () => {
+  it('adds an optional Models footer using the same account owner as Codex Connect settings', async () => {
     const client = await readFile(new URL('../src/client/index.tsx', import.meta.url), 'utf8')
     expect(client).toContain("ctx.slots.inject('settings.models.footer'")
     expect(client).toContain("id: 'dsh-codex-connect-account'")
@@ -13,16 +13,19 @@ describe('OpenAI Codex browser contribution', () => {
     expect(client.match(/new OpenAICodexAccountStore\(\)/g)).toHaveLength(1)
     expect(client).not.toContain("ctx.slots.inject('settings.models.provider-card'")
   })
-  it('registers a Plugin settings tab only while the Host serves Codex Connect settings', async () => {
+  it('registers its own settings section without waiting for an asynchronous namespace read', async () => {
     const client = await readFile(new URL('../src/client/index.tsx', import.meta.url), 'utf8')
-    expect(client).toContain('ctx.configForms.whileServed([OPENAI_CODEX_SETTINGS_NAMESPACE]')
-    expect(client).toContain("name: 'settings.plugins.tab'")
+    expect(client).not.toContain('ctx.configForms.whileServed(')
+    expect(client).toContain("export const inject = ['slots', 'locale', 'configForms']")
+    expect(client).toContain("name: 'settings.section'")
     expect(client).toContain("id: 'codex-connect'")
     expect(client).toContain("ctx.configForms.get<OpenAICodexSettingsConfig>(OPENAI_CODEX_SETTINGS_NAMESPACE)")
     expect(client).toContain('OPENAI_CODEX_SETTINGS_NAMESPACE')
     expect(client).not.toContain("namespace: 'web'")
     expect(client).not.toContain("settings.plugin.item")
-    expect(client).not.toContain("ctx.slots.inject('settings.section'")
+    expect(client).toContain("ctx.slots.inject('settings.section'")
+    expect(client).not.toContain("settings.plugins.tab")
+    expect(client).not.toContain("@deepseek-ai/dsh-client-ui-settings-plugins")
   })
 
   it('registers the weekly quota in the additive right-side Composer list slot', async () => {
@@ -31,7 +34,7 @@ describe('OpenAI Codex browser contribution', () => {
     expect(client).toContain("name: 'conversation.input.right'")
     expect(client).toContain("id: 'openai-codex-quota'")
     expect(client).toContain('order: 20')
-    expect(client).toContain("ctx.inject(['slots', 'modelDirectories']")
+    expect(client).toContain("ctx.inject(['slots', 'modelDirectories', 'remote', 'remote.session']")
     expect(client).toContain('scope.modelDirectories.directoryFor(sessionId)')
     expect(client).not.toContain("'settingsScope', 'modelDirectories'")
     expect(client).toContain("'@deepseek-ai/dsh-client-ui-conversation/client'")
@@ -59,9 +62,9 @@ describe('OpenAI Codex browser contribution', () => {
     expect(parsed.dsh.client.inject).toContain('@deepseek-ai/dsh-client-ui-layout')
   })
 
-  it('renders the dedicated Codex Connect settings tab and uses OpenAI Codex for the Composer provider', async () => {
+  it('renders the dedicated Codex Connect settings page and uses OpenAI Codex for the Composer provider', async () => {
     const [clientCard, settings, locales, adapter] = await Promise.all([
-      readFile(new URL('../src/client/OpenAICodexPluginCard.tsx', import.meta.url), 'utf8'),
+      readFile(new URL('../src/client/OpenAICodexSettingsSection.tsx', import.meta.url), 'utf8'),
       readFile(new URL('../src/client/OpenAICodexSettings.tsx', import.meta.url), 'utf8'),
       readFile(new URL('../src/client/locales.ts', import.meta.url), 'utf8'),
       readFile(new URL('../src/adapter.ts', import.meta.url), 'utf8'),
@@ -77,11 +80,13 @@ describe('OpenAI Codex browser contribution', () => {
       readFile(new URL('../src/client/index.tsx', import.meta.url), 'utf8'),
       readFile(new URL('../package.json', import.meta.url), 'utf8'),
     ])
-    expect(client).toContain("ctx.slots.inject('tool.call.toolview'")
+    expect(client).toContain("ctx.inject(['slots', 'sessions']")
+    expect(client).toContain("scope.slots.inject('tool.call.toolview'")
     expect(client).toContain("key: 'codex_connect_image_generate'")
-    expect(client).toContain("ctx.slots.inject('conversation.chat.turnTail'")
+    expect(client).toContain("scope.slots.inject('conversation.chat.turnTail'")
     expect(client).toContain("id: 'codex-connect-generated-images'")
-    const parsed = JSON.parse(manifest) as { dsh: { client: { inject: string[] } } }
+    const parsed = JSON.parse(manifest) as { dsh: { client: { inject: string[]; immediately?: boolean } } }
+    expect(parsed.dsh.client.immediately).toBe(true)
     expect(parsed.dsh.client.inject).toContain('@deepseek-ai/dsh-client-ui-chat')
     expect(parsed.dsh.client.inject).not.toContain('@deepseek-ai/dsh-client-ui-slots')
     expect(parsed.dsh.client.inject).not.toContain('@deepseek-ai/dsh-client-ui-attachment')
